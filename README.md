@@ -16,11 +16,12 @@ LuCI app and lightweight collector for visualizing OpenWrt mesh topologies from 
 
 ## Repository layout
 
-- `htdocs/` - LuCI frontend
-- `root/etc/` - init script, defaults and UCI config
-- `root/usr/share/mesh-topology/` - collector and merge logic
-- `root/usr/share/rpcd/` - rpcd backend and ACL
-- `root/www/cgi-bin/mesh-topology-agent` - remote polling endpoint
+- `luci-app-mesh-topology/` - feed package directory
+- `luci-app-mesh-topology/htdocs/` - LuCI frontend
+- `luci-app-mesh-topology/root/etc/` - init script, defaults and UCI config
+- `luci-app-mesh-topology/root/usr/share/mesh-topology/` - collector and merge logic
+- `luci-app-mesh-topology/root/usr/share/rpcd/` - rpcd backend and ACL
+- `luci-app-mesh-topology/root/www/cgi-bin/mesh-topology-agent` - remote polling endpoint
 - `tests/` - parser fixtures and smoke tests
 
 ## Runtime model

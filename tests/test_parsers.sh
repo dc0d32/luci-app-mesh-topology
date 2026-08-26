@@ -2,6 +2,7 @@
 
 TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 PROJECT_DIR=$(CDPATH= cd -- "$TEST_DIR/.." && pwd)
+PACKAGE_DIR="$PROJECT_DIR/luci-app-mesh-topology"
 FIXTURES_DIR="$TEST_DIR/fixtures"
 
 count_matches() {
@@ -53,18 +54,28 @@ test_json_syntax() {
 jq empty \
 "$FIXTURES_DIR/lldp-neighbors.json" \
 "$FIXTURES_DIR/agent-response-ares.json" \
-"$PROJECT_DIR/root/usr/share/luci/menu.d/luci-app-mesh-topology.json" \
-"$PROJECT_DIR/root/usr/share/rpcd/acl.d/luci-app-mesh-topology.json" >/dev/null
+"$PACKAGE_DIR/root/usr/share/luci/menu.d/luci-app-mesh-topology.json" \
+"$PACKAGE_DIR/root/usr/share/rpcd/acl.d/luci-app-mesh-topology.json" >/dev/null
 }
 
 test_shell_syntax() {
 sh -n \
-"$PROJECT_DIR/root/etc/uci-defaults/80_mesh-topology" \
-"$PROJECT_DIR/root/etc/init.d/mesh-topology" \
-"$PROJECT_DIR/root/usr/share/mesh-topology/collector.sh" \
-"$PROJECT_DIR/root/www/cgi-bin/mesh-topology-agent" \
+"$PACKAGE_DIR/root/etc/uci-defaults/80_mesh-topology" \
+"$PACKAGE_DIR/root/etc/init.d/mesh-topology" \
+"$PACKAGE_DIR/root/usr/share/mesh-topology/collector.sh" \
+"$PACKAGE_DIR/root/www/cgi-bin/mesh-topology-agent" \
 "$PROJECT_DIR/tests/run_tests.sh" \
 "$PROJECT_DIR/tests/test_parsers.sh"
+}
+
+test_executable_modes() {
+  test -x "$PACKAGE_DIR/root/etc/init.d/mesh-topology" &&
+    test -x "$PACKAGE_DIR/root/etc/uci-defaults/80_mesh-topology" &&
+    test -x "$PACKAGE_DIR/root/usr/share/mesh-topology/collect-local.uc" &&
+    test -x "$PACKAGE_DIR/root/usr/share/mesh-topology/collector.sh" &&
+    test -x "$PACKAGE_DIR/root/usr/share/mesh-topology/merge.uc" &&
+    test -x "$PACKAGE_DIR/root/usr/share/rpcd/ucode/mesh-topology.uc" &&
+    test -x "$PACKAGE_DIR/root/www/cgi-bin/mesh-topology-agent"
 }
 
 test_lf_endings() {
@@ -77,7 +88,7 @@ return 0
 
 test_frontend_syntax() {
 command -v node >/dev/null 2>&1 || return 0
-node -c "$PROJECT_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js" >/dev/null
+node -c "$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js" >/dev/null
 }
 
 test_ucode_syntax() {
@@ -86,9 +97,9 @@ command -v ucode >/dev/null 2>&1 || return 0
 # mesh-topology.uc uses 'uci' via runtime require(); import line removed,
 # so desktop ucode can syntax-check it too.
 # -o /dev/null prevents ucode from writing bytecode to uc.out in cwd.
-ucode -c -o /dev/null "$PROJECT_DIR/root/usr/share/mesh-topology/collect-local.uc" >/dev/null 2>&1 && \
-ucode -c -o /dev/null "$PROJECT_DIR/root/usr/share/mesh-topology/merge.uc" >/dev/null 2>&1 && \
-ucode -c -o /dev/null "$PROJECT_DIR/root/usr/share/rpcd/ucode/mesh-topology.uc" >/dev/null 2>&1
+ucode -c -o /dev/null "$PACKAGE_DIR/root/usr/share/mesh-topology/collect-local.uc" >/dev/null 2>&1 && \
+ucode -c -o /dev/null "$PACKAGE_DIR/root/usr/share/mesh-topology/merge.uc" >/dev/null 2>&1 && \
+ucode -c -o /dev/null "$PACKAGE_DIR/root/usr/share/rpcd/ucode/mesh-topology.uc" >/dev/null 2>&1
 }
 
 test_ucode_fixture_parse() {
@@ -106,7 +117,7 @@ MESH_TOPOLOGY_IW_MPATH_CMD_phy2_mesh0="cat '$FIXTURES_DIR/iw-mpath-ares.txt'" \
 MESH_TOPOLOGY_BATCTL_N_CMD="cat '$FIXTURES_DIR/batctl-n-v.txt'" \
 MESH_TOPOLOGY_BATCTL_O_CMD="cat '$FIXTURES_DIR/batctl-o-v.txt'" \
 MESH_TOPOLOGY_HOST_HINTS_CMD="cat '$FIXTURES_DIR/host-hints.json'" \
-ucode "$PROJECT_DIR/root/usr/share/mesh-topology/collect-local.uc" > "$out" && \
+ucode "$PACKAGE_DIR/root/usr/share/mesh-topology/collect-local.uc" > "$out" && \
 jq -e '
   .batman.algorithm == "BATMAN_V" and
   (.batman.originators[0].metric_type == "throughput_mbps") and
@@ -128,7 +139,7 @@ MESH_TOPOLOGY_STANDALONE=1 \
 MESH_TOPOLOGY_MANUAL_FILE="$FIXTURES_DIR/manual-links.json" \
 MESH_TOPOLOGY_NODE_FILES="$FIXTURES_DIR/agent-node-a.json
 $FIXTURES_DIR/agent-node-b.json" \
-ucode "$PROJECT_DIR/root/usr/share/mesh-topology/merge.uc" > "$out" && \
+ucode "$PACKAGE_DIR/root/usr/share/mesh-topology/merge.uc" > "$out" && \
 jq -e '
   (.nodes | length) == 2 and
   ([.edges[] | select(.type == "mesh_80211s")][0].signal_map | length) == 2 and
@@ -154,6 +165,7 @@ run_test 'mesh paths parsed' test_mpath_paths
 run_test 'LLDP fixture parsed' test_lldp_fixture
 run_test 'JSON syntax valid' test_json_syntax
 run_test 'shell syntax valid' test_shell_syntax
+run_test 'runtime entrypoints executable' test_executable_modes
 run_test 'LF line endings' test_lf_endings
 if command -v node >/dev/null 2>&1; then
 run_test 'frontend syntax valid' test_frontend_syntax

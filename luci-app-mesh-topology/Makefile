@@ -14,4 +14,3 @@ define Package/luci-app-mesh-topology/conffiles
 endef
 
 # call BuildPackage - OpenWrt buildroot signature
-$(eval $(call BuildPackage,luci-app-mesh-topology))
