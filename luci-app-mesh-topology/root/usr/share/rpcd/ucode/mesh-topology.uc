@@ -70,8 +70,8 @@ refresh_interval: refresh ? int(refresh) : 5
 }
 
 function fileMtime(path) {
-let out = trimString(runCommand('stat -c %Y ' + shellQuote(path) + ' 2>/dev/null'));
-return out ? int(out) : 0;
+let info = fs.stat(path);
+return info && info.mtime ? int(info.mtime) : 0;
 }
 
 function fileAge(path) {

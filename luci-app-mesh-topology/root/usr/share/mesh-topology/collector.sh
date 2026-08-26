@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -e
 
 RUN_DIR=/tmp/run/mesh-topology
 NODES_DIR=$RUN_DIR/nodes

@@ -68,6 +68,11 @@ sh -n \
 "$PROJECT_DIR/tests/test_parsers.sh"
 }
 
+test_collector_avoids_nounset_with_openwrt_functions() {
+  grep -q '^set -e$' "$PACKAGE_DIR/root/usr/share/mesh-topology/collector.sh" &&
+    ! grep -q '^set -[^ ]*u' "$PACKAGE_DIR/root/usr/share/mesh-topology/collector.sh"
+}
+
 test_executable_modes() {
   test -x "$PACKAGE_DIR/root/etc/init.d/mesh-topology" &&
     test -x "$PACKAGE_DIR/root/etc/uci-defaults/80_mesh-topology" &&
@@ -100,6 +105,11 @@ command -v ucode >/dev/null 2>&1 || return 0
 ucode -c -o /dev/null "$PACKAGE_DIR/root/usr/share/mesh-topology/collect-local.uc" >/dev/null 2>&1 && \
 ucode -c -o /dev/null "$PACKAGE_DIR/root/usr/share/mesh-topology/merge.uc" >/dev/null 2>&1 && \
 ucode -c -o /dev/null "$PACKAGE_DIR/root/usr/share/rpcd/ucode/mesh-topology.uc" >/dev/null 2>&1
+}
+
+test_rpc_uses_native_file_stat() {
+  grep -q 'fs.stat(path)' "$PACKAGE_DIR/root/usr/share/rpcd/ucode/mesh-topology.uc" &&
+    ! grep -q "runCommand('stat " "$PACKAGE_DIR/root/usr/share/rpcd/ucode/mesh-topology.uc"
 }
 
 test_ucode_fixture_parse() {
@@ -165,6 +175,7 @@ run_test 'mesh paths parsed' test_mpath_paths
 run_test 'LLDP fixture parsed' test_lldp_fixture
 run_test 'JSON syntax valid' test_json_syntax
 run_test 'shell syntax valid' test_shell_syntax
+run_test 'collector avoids nounset with OpenWrt functions' test_collector_avoids_nounset_with_openwrt_functions
 run_test 'runtime entrypoints executable' test_executable_modes
 run_test 'LF line endings' test_lf_endings
 if command -v node >/dev/null 2>&1; then
@@ -174,6 +185,7 @@ skip_test 'frontend syntax valid (node unavailable)'
 fi
 if command -v ucode >/dev/null 2>&1; then
 run_test 'ucode syntax valid' test_ucode_syntax
+run_test 'rpc cache age uses native file stat' test_rpc_uses_native_file_stat
 run_test 'ucode fixture parsing valid' test_ucode_fixture_parse
 run_test 'ucode topology merge valid' test_ucode_merge
 else
