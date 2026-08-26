@@ -1,0 +1,8 @@
+[
+  {
+    "src": "node-a",
+    "dst": "node-b",
+    "label": "fallback uplink",
+    "type": "manual_wired"
+  }
+]

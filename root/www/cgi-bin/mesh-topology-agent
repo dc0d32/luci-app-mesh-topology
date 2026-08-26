@@ -1,0 +1,33 @@
+#!/bin/sh
+TOKEN=$(uci -q get mesh-topology.global.token 2>/dev/null)
+AUTH=${HTTP_AUTHORIZATION:-}
+BEARER=${AUTH#Bearer }
+
+if [ -z "$TOKEN" ] || [ "$BEARER" != "$TOKEN" ]; then
+printf 'Status: 401 Unauthorized\r\nContent-Type: application/json\r\n\r\n'
+printf '{"error":"Unauthorized","schema_version":1}\n'
+exit 0
+fi
+
+LOCAL_CACHE=/tmp/run/mesh-topology/local.json
+if [ -f "$LOCAL_CACHE" ]; then
+AGE=$(( $(date +%s) - $(stat -c %Y "$LOCAL_CACHE" 2>/dev/null || echo 0) ))
+INTERVAL=$(uci -q get mesh-topology.global.refresh_interval 2>/dev/null || echo 5)
+if [ "$AGE" -lt "$INTERVAL" ]; then
+printf 'Content-Type: application/json\r\n\r\n'
+cat "$LOCAL_CACHE"
+exit 0
+fi
+fi
+
+mkdir -p /tmp/run/mesh-topology
+TMP_CACHE="$LOCAL_CACHE.cgi.$$"
+trap 'rm -f "$TMP_CACHE"' EXIT INT TERM
+if ucode /usr/share/mesh-topology/collect-local.uc > "$TMP_CACHE" 2>/dev/null; then
+mv "$TMP_CACHE" "$LOCAL_CACHE"
+printf 'Content-Type: application/json\r\n\r\n'
+cat "$LOCAL_CACHE"
+else
+printf 'Status: 500 Internal Server Error\r\nContent-Type: application/json\r\n\r\n'
+printf '{"error":"Collection failed","schema_version":1}\n'
+fi

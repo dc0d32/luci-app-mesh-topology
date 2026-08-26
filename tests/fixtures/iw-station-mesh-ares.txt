@@ -1,0 +1,7 @@
+Station ca:fe:ba:be:22:01 (on phy2-mesh0)
+mesh plink:ESTAB
+mesh airtime link metric: 25
+signal:-49 dBm
+signal avg:-52 dBm
+tx bitrate:344.1 MBit/s 40MHz HE-MCS 7 HE-NSS 2 HE-GI 0 HE-DCM 0
+rx bitrate:6.0 MBit/s

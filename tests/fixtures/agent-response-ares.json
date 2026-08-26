@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "node_id": "ca:fe:ba:be:a2:01",
+  "hostname": "ares",
+  "timestamp": 1724600000,
+  "lldp": {
+    "available": false,
+    "neighbors": []
+  },
+  "wifi": {
+    "interfaces": [
+      {
+        "ifname": "phy2-mesh0",
+        "phy": "phy#2",
+        "mode": "mesh",
+        "addr": "ca:fe:ba:be:a2:01",
+        "channel": 149,
+        "frequency": 5745,
+        "width": 80,
+        "mesh_peers": [
+          {
+            "mac": "ca:fe:ba:be:22:01",
+            "plink_state": "ESTAB",
+            "signal": -49,
+            "tx_bitrate": 344.1,
+            "rx_bitrate": 6,
+            "airtime_metric": 25
+          }
+        ],
+        "mesh_paths": [
+          {"dest": "ca:fe:ba:be:40:01", "next_hop": "ca:fe:ba:be:40:01", "iface": "phy2-mesh0", "metric": 85, "hop_count": 1},
+          {"dest": "ca:fe:ba:be:32:01", "next_hop": "ca:fe:ba:be:32:01", "iface": "phy2-mesh0", "metric": 20, "hop_count": 1},
+          {"dest": "ca:fe:ba:be:52:01", "next_hop": "ca:fe:ba:be:52:01", "iface": "phy2-mesh0", "metric": 74, "hop_count": 1},
+          {"dest": "ca:fe:ba:be:62:01", "next_hop": "ca:fe:ba:be:62:01", "iface": "phy2-mesh0", "metric": 1093, "hop_count": 1},
+          {"dest": "ca:fe:ba:be:72:01", "next_hop": "ca:fe:ba:be:72:01", "iface": "phy2-mesh0", "metric": 112, "hop_count": 1},
+          {"dest": "ca:fe:ba:be:12:01", "next_hop": "ca:fe:ba:be:12:01", "iface": "phy2-mesh0", "metric": 15, "hop_count": 1},
+          {"dest": "ca:fe:ba:be:22:01", "next_hop": "ca:fe:ba:be:22:01", "iface": "phy2-mesh0", "metric": 25, "hop_count": 1}
+        ]
+      },
+      {
+        "ifname": "phy1-ap0",
+        "phy": "phy#1",
+        "mode": "ap",
+        "addr": "ca:fe:ba:be:a1:31",
+        "ssid": "dc0d32-rtr",
+        "channel": 11,
+        "frequency": 2462,
+        "width": 20,
+        "stations": [
+          {
+            "mac": "fc:a1:83:e1:a5:37",
+            "signal": -44,
+            "tx_bitrate": 6,
+            "rx_bitrate": 65,
+            "expected_throughput_mbps": 5.242,
+            "connected_time": 32186
+          },
+          {
+            "mac": "12:34:b7:a1:d7:3f",
+            "signal": -63,
+            "tx_bitrate": 6,
+            "rx_bitrate": 6,
+            "expected_throughput_mbps": 5.242,
+            "connected_time": 32172
+          }
+        ]
+      }
+    ]
+  },
+  "batman": {
+    "available": true,
+    "algorithm": "BATMAN_IV",
+    "mesh_iface": "bat0",
+    "local_mac": "ca:fe:ba:be:a2:01",
+    "neighbors": [
+      {"mac": "ca:fe:ba:be:40:01", "iface": "phy2-mesh0", "last_seen": 0.47},
+      {"mac": "ca:fe:ba:be:52:01", "iface": "phy2-mesh0", "last_seen": 0.53},
+      {"mac": "ca:fe:ba:be:32:01", "iface": "phy2-mesh0", "last_seen": 0.05},
+      {"mac": "ca:fe:ba:be:62:01", "iface": "phy2-mesh0", "last_seen": 0.48},
+      {"mac": "ca:fe:ba:be:72:01", "iface": "phy2-mesh0", "last_seen": 0.85},
+      {"mac": "ca:fe:ba:be:12:01", "iface": "phy2-mesh0", "last_seen": 0.98},
+      {"mac": "ca:fe:ba:be:22:01", "iface": "phy2-mesh0", "last_seen": 0.4}
+    ],
+    "originators": [
+      {"orig_mac": "ca:fe:ba:be:12:01", "last_seen": 0.75, "tq": 120, "nexthop": "ca:fe:ba:be:32:01", "iface": "phy2-mesh0", "best": false},
+      {"orig_mac": "ca:fe:ba:be:12:01", "last_seen": 0.75, "tq": 190, "nexthop": "ca:fe:ba:be:52:01", "iface": "phy2-mesh0", "best": false},
+      {"orig_mac": "ca:fe:ba:be:12:01", "last_seen": 0.75, "tq": 241, "nexthop": "ca:fe:ba:be:12:01", "iface": "phy2-mesh0", "best": true},
+      {"orig_mac": "ca:fe:ba:be:62:01", "last_seen": 0.24, "tq": 0, "nexthop": "ca:fe:ba:be:32:01", "iface": "phy2-mesh0", "best": false},
+      {"orig_mac": "ca:fe:ba:be:62:01", "last_seen": 0.24, "tq": 244, "nexthop": "ca:fe:ba:be:62:01", "iface": "phy2-mesh0", "best": true}
+    ]
+  }
+}

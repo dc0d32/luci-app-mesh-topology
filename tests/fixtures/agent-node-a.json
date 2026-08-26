@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "node_id": "node-a-id",
+  "hostname": "node-a",
+  "timestamp": 100,
+  "host_hints": {
+    "AA:BB:CC:DD:EE:01": {
+      "name": "client-one",
+      "ipaddrs": ["192.0.2.10"],
+      "ip6addrs": []
+    }
+  },
+  "lldp": {
+    "available": true,
+    "neighbors": [{
+      "interface": "lan1",
+      "chassis_name": "node-b",
+      "chassis_id": "node-b-lan",
+      "port_id": "lan1"
+    }]
+  },
+  "wifi": {
+    "interfaces": [{
+      "ifname": "ap0",
+      "addr": "node-a-ap",
+      "mode": "ap",
+      "ssid": "example",
+      "channel": 36,
+      "frequency": 5180,
+      "stations": [{"mac": "aa:bb:cc:dd:ee:01", "signal": -50}]
+    }, {
+      "ifname": "mesh0",
+      "addr": "node-a-mesh",
+      "mode": "mesh",
+      "mesh_peers": [{"mac": "node-b-mesh", "signal": -55, "airtime_metric": 20}]
+    }]
+  },
+  "batman": {
+    "available": true,
+    "algorithm": "BATMAN_IV",
+    "local_mac": "node-a-mesh",
+    "neighbors": [{"iface": "mesh0", "mac": "node-b-mesh", "last_seen": 0.1}],
+    "originators": [{
+      "orig_mac": "node-b-mesh",
+      "nexthop": "node-b-mesh",
+      "best": true,
+      "metric_type": "tq",
+      "metric": 220,
+      "tq": 220
+    }]
+  }
+}

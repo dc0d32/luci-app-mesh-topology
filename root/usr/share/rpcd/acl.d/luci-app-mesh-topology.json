@@ -1,0 +1,11 @@
+{
+  "luci-app-mesh-topology": {
+    "description": "Grant RPC access to mesh topology viewer",
+    "read": {
+      "ubus": {
+        "luci.mesh-topology": ["get_topology", "get_node_status", "get_local_data"]
+      },
+      "file": ["/tmp/run/mesh-topology/*"]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "admin/status/mesh-topology": {
+    "title": "Mesh Topology",
+    "order": 90,
+    "action": {
+      "type": "view",
+      "path": "mesh-topology/topology"
+    },
+    "depends": {
+      "acl": ["luci-app-mesh-topology"]
+    }
+  }
+}

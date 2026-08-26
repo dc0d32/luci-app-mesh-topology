@@ -1,0 +1,9 @@
+[B.A.T.M.A.N. adv 2025.4-openwrt-5, MainIF/MAC: phy2-mesh0/ca:fe:ba:be:a2:01 (bat0/46:33:d4:3b:62:31 BATMAN_IV)]
+IF             Neighbor              last-seen
+   phy2-mesh0  ca:fe:ba:be:40:01    0.470s
+   phy2-mesh0  ca:fe:ba:be:52:01    0.530s
+   phy2-mesh0  ca:fe:ba:be:32:01    0.050s
+   phy2-mesh0  ca:fe:ba:be:62:01    0.480s
+   phy2-mesh0  ca:fe:ba:be:72:01    0.850s
+   phy2-mesh0  ca:fe:ba:be:12:01    0.980s
+   phy2-mesh0  ca:fe:ba:be:22:01    0.400s

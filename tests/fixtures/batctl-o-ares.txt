@@ -1,0 +1,7 @@
+[B.A.T.M.A.N. adv 2025.4-openwrt-5, MainIF/MAC: phy2-mesh0/ca:fe:ba:be:a2:01 (bat0/46:33:d4:3b:62:31 BATMAN_IV)]
+   Originator        last-seen (#/255) Nexthop           [outgoingIF]
+   ca:fe:ba:be:12:01    0.750s   (120) ca:fe:ba:be:32:01 [phy2-mesh0]
+   ca:fe:ba:be:12:01    0.750s   (190) ca:fe:ba:be:52:01 [phy2-mesh0]
+ * ca:fe:ba:be:12:01    0.750s   (241) ca:fe:ba:be:12:01 [phy2-mesh0]
+   ca:fe:ba:be:62:01    0.240s   (  0) ca:fe:ba:be:32:01 [phy2-mesh0]
+ * ca:fe:ba:be:62:01    0.240s   (244) ca:fe:ba:be:62:01 [phy2-mesh0]

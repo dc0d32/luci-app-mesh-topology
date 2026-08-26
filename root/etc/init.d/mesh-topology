@@ -1,0 +1,27 @@
+#!/bin/sh /etc/rc.common
+USE_PROCD=1
+START=95
+STOP=10
+
+start_service() {
+local role enabled
+config_load mesh-topology
+config_get role global role 'both'
+config_get enabled collector enabled '0'
+
+case "$role" in
+collector|both) ;;
+*) return 0 ;;
+esac
+[ "$enabled" = "1" ] || return 0
+
+procd_open_instance
+procd_set_param command /usr/share/mesh-topology/collector.sh
+procd_set_param respawn 300 5 0
+procd_set_param file /etc/config/mesh-topology
+procd_close_instance
+}
+
+service_triggers() {
+procd_add_reload_trigger "mesh-topology"
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "node_id": "node-b-id",
+  "hostname": "node-b",
+  "timestamp": 100,
+  "host_hints": {},
+  "lldp": {
+    "available": true,
+    "neighbors": []
+  },
+  "wifi": {
+    "interfaces": [{
+      "ifname": "mesh0",
+      "addr": "node-b-mesh",
+      "mode": "mesh",
+      "mesh_peers": [{"mac": "node-a-mesh", "signal": -65, "airtime_metric": 25}]
+    }, {
+      "ifname": "lan",
+      "addr": "node-b-lan",
+      "mode": "managed"
+    }]
+  },
+  "batman": {
+    "available": true,
+    "algorithm": "BATMAN_IV",
+    "local_mac": "node-b-mesh",
+    "neighbors": [{"iface": "mesh0", "mac": "node-a-mesh", "last_seen": 0.2}],
+    "originators": [{
+      "orig_mac": "node-a-mesh",
+      "nexthop": "node-a-mesh",
+      "best": true,
+      "metric_type": "tq",
+      "metric": 180,
+      "tq": 180
+    }]
+  }
+}

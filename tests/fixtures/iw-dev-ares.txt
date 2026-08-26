@@ -1,0 +1,11 @@
+phy#2
+Interface phy2-mesh0
+addr ca:fe:ba:be:a2:01
+type mesh point
+channel 149 (5745 MHz), width: 80 MHz
+phy#1
+Interface phy1-ap0
+addr ca:fe:ba:be:a1:31
+ssid dc0d32-rtr
+type AP
+channel 11 (2462 MHz), width: 20 MHz

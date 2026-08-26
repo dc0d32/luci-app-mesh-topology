@@ -1,0 +1,13 @@
+config mesh-topology 'global'
+option role 'both'
+option token ''
+option refresh_interval '5'
+option listen_port '19210'
+option tls_verify '1'
+option stale_threshold '30'
+
+config mesh-topology 'collector'
+option enabled '0'
+option poll_interval '5'
+option connect_timeout '2'
+option request_timeout '4'

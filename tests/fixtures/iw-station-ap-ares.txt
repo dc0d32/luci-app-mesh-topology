@@ -1,0 +1,14 @@
+Station fc:a1:83:e1:a5:37 (on phy1-ap0)
+signal:-44 dBm
+signal avg:-44 dBm
+tx bitrate:6.0 MBit/s
+rx bitrate:65.0 MBit/s MCS 7
+expected throughput:5.242Mbps
+connected time:32186 seconds
+Station 12:34:b7:a1:d7:3f (on phy1-ap0)
+signal:-63 dBm
+signal avg:-64 dBm
+tx bitrate:6.0 MBit/s
+rx bitrate:6.0 MBit/s
+expected throughput:5.242Mbps
+connected time:32172 seconds
