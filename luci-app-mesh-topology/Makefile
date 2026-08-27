@@ -2,10 +2,10 @@ include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI Mesh Topology Viewer
 LUCI_DEPENDS:=+luci-base +curl +iw +lldpd +ucode +ucode-mod-fs +ucode-mod-uci
-PKG_LICENSE:=Apache-2.0
+PKG_LICENSE:=Apache-2.0 ISC
 PKG_MAINTAINER:=dc0d32
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 include $(TOPDIR)/feeds/luci/luci.mk
 

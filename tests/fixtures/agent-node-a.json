@@ -48,5 +48,35 @@
       "metric": 220,
       "tq": 220
     }]
+  },
+  "wired_clients": {
+    "available": true,
+    "local_macs": ["de:ad:be:ef:0a:10"],
+    "clients": [
+      {
+        "mac": "de:ad:be:ef:0b:10",
+        "bridge": "br-trusted",
+        "port": "lan1",
+        "ageing_timer": 0.5,
+        "ipaddrs": [],
+        "ip6addrs": []
+      },
+      {
+        "mac": "66:77:88:99:aa:01",
+        "bridge": "br-trusted",
+        "port": "lan1",
+        "ageing_timer": 1.5,
+        "ipaddrs": ["192.0.2.99"],
+        "ip6addrs": []
+      },
+      {
+        "mac": "66:77:88:99:aa:02",
+        "bridge": "br-trusted",
+        "port": "lan2",
+        "ageing_timer": 2.5,
+        "ipaddrs": ["192.0.2.20"],
+        "ip6addrs": []
+      }
+    ]
   }
 }

@@ -33,5 +33,17 @@
       "metric": 180,
       "tq": 180
     }]
+  },
+  "wired_clients": {
+    "available": true,
+    "local_macs": ["de:ad:be:ef:0b:10"],
+    "clients": [{
+      "mac": "66:77:88:99:aa:02",
+      "bridge": "br-trusted",
+      "port": "lan4",
+      "ageing_timer": 1.0,
+      "ipaddrs": ["192.0.2.21"],
+      "ip6addrs": ["2001:db8::21"]
+    }]
   }
 }

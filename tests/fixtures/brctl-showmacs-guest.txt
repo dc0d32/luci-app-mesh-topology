@@ -1,0 +1,4 @@
+port no	mac addr		is local?	ageing timer
+  2	42:53:64:75:86:01	no		   5.20
+  3	52:63:74:85:96:01	no		   6.40
+  1	de:ad:be:ef:00:30	yes		   0.00

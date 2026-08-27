@@ -96,6 +96,58 @@ command -v node >/dev/null 2>&1 || return 0
 node -c "$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js" >/dev/null
 }
 
+# D3 bundle must be present at the vendored path referenced by L.resource().
+test_d3_vendored() {
+    test -f "$PACKAGE_DIR/htdocs/luci-static/resources/mesh-topology/d3.min.js"
+}
+
+# topology.js must use D3 forceSimulation (not hand-rolled layout).
+test_topology_uses_force_simulation() {
+    grep -q 'forceSimulation' \
+        "$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js"
+}
+
+# topology.js must use keyed .data(..., key) joins for stable element identity.
+test_topology_keyed_joins() {
+    grep -qE '\.data\([^,)]+,[[:space:]]*(function|\()' \
+        "$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js"
+}
+
+# topology.js must contain structural signature logic used for reheat decisions.
+test_topology_structural_signature() {
+    grep -q 'structureSignature' \
+        "$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js"
+}
+
+# Normal refresh/update paths must NOT call graph.innerHTML (only error path may).
+# We allow at most one innerHTML assignment (the error/D3-failure path);
+# the update() and tick() code paths must never use it.
+test_topology_no_innerhtml_on_refresh() {
+    count=$(grep -c 'graph\.innerHTML' \
+        "$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js" 2>/dev/null || true)
+    [ "${count:-0}" -eq 0 ]
+}
+
+# D3 is loaded via script tag from L.resource, not a CDN URL.
+test_topology_d3_loaded_offline() {
+    js="$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js"
+    grep -q "L\.resource(" "$js" &&
+    ! grep -qE "https?://(cdn\.|unpkg\.|cdnjs\.)" "$js"
+}
+
+test_topology_uses_theme_colors() {
+    js="$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js"
+    grep -q 'var(--background-color-medium)' "$js" &&
+    grep -q 'var(--text-color-high)' "$js" &&
+    grep -q 'var(--border-color-medium)' "$js"
+}
+
+test_topology_uses_fixed_size_arrows() {
+    js="$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js"
+    grep -q "markerUnits', 'userSpaceOnUse" "$js" &&
+    grep -q "markerWidth', 6" "$js"
+}
+
 test_ucode_syntax() {
 command -v ucode >/dev/null 2>&1 || return 0
 # collect-local.uc and merge.uc use only portable modules (fs).
@@ -127,13 +179,24 @@ MESH_TOPOLOGY_IW_MPATH_CMD_phy2_mesh0="cat '$FIXTURES_DIR/iw-mpath-ares.txt'" \
 MESH_TOPOLOGY_BATCTL_N_CMD="cat '$FIXTURES_DIR/batctl-n-v.txt'" \
 MESH_TOPOLOGY_BATCTL_O_CMD="cat '$FIXTURES_DIR/batctl-o-v.txt'" \
 MESH_TOPOLOGY_HOST_HINTS_CMD="cat '$FIXTURES_DIR/host-hints.json'" \
+MESH_TOPOLOGY_BRIDGE_PORTS_CMD="cat '$FIXTURES_DIR/bridge-ports.txt'" \
+MESH_TOPOLOGY_BRCTL_SHOWMACS_CMD_br_trusted="cat '$FIXTURES_DIR/brctl-showmacs-trusted.txt'" \
+MESH_TOPOLOGY_BRCTL_SHOWMACS_CMD_br_guest="cat '$FIXTURES_DIR/brctl-showmacs-guest.txt'" \
+MESH_TOPOLOGY_IP_NEIGH_CMD="cat '$FIXTURES_DIR/ip-neigh.txt'" \
 ucode "$PACKAGE_DIR/root/usr/share/mesh-topology/collect-local.uc" > "$out" && \
 jq -e '
+  .schema_version == 2 and
   .batman.algorithm == "BATMAN_V" and
   (.batman.originators[0].metric_type == "throughput_mbps") and
   (.batman.originators[0].throughput_mbps == 100) and
   ([.wifi.interfaces[] | select(.mode == "mesh") | .mesh_paths[0].metric][0] == 84) and
-  .host_hints["FC:A1:83:E1:A5:37"].name == "example-client"
+  .host_hints["FC:A1:83:E1:A5:37"].name == "example-client" and
+  (.wired_clients.clients | length) == 3 and
+  (.wired_clients.local_macs | index("de:ad:be:ef:00:10")) != null and
+  ([.wired_clients.clients[] | select(.mac == "22:33:44:55:66:01")][0] |
+    .bridge == "br-trusted" and .port == "lan1" and
+    .ipaddrs == ["192.0.2.20"] and .ip6addrs == ["2001:db8::20"]) and
+  ([.wired_clients.clients[] | select(.mac == "42:53:64:75:86:01")][0].port == "lan1.30")
 ' "$out" >/dev/null || status=$?
 rm -f "$out"
 trap - EXIT INT TERM
@@ -151,14 +214,19 @@ MESH_TOPOLOGY_NODE_FILES="$FIXTURES_DIR/agent-node-a.json
 $FIXTURES_DIR/agent-node-b.json" \
 ucode "$PACKAGE_DIR/root/usr/share/mesh-topology/merge.uc" > "$out" && \
 jq -e '
+  .schema_version == 2 and
   (.nodes | length) == 2 and
   ([.edges[] | select(.type == "mesh_80211s")][0].signal_map | length) == 2 and
   ([.edges[] | select(.type == "batman")][0].metric_map | length) == 2 and
   ([.edges[] | select(.type == "manual_wired")][0] |
     ((.src == "node-a-id" and .dst == "node-b-id") or
      (.src == "node-b-id" and .dst == "node-a-id"))) and
-  .clients[0].hostname == "client-one" and
-  .clients[0].ssid == "example"
+  ([.clients[] | select(.mac == "aa:bb:cc:dd:ee:01")][0] |
+    .hostname == "client-one" and .ssid == "example" and .connection_type == "wifi") and
+  ([.clients[] | select(.mac == "66:77:88:99:aa:02")][0] |
+    .connection_type == "wired" and .ap_node_id == "node-b-id" and .port == "lan4" and
+    .ipaddrs == ["192.0.2.20", "192.0.2.21"] and .ip6addrs == ["2001:db8::21"]) and
+  ([.clients[] | select(.mac == "66:77:88:99:aa:01")] | length) == 0
 ' "$out" >/dev/null || status=$?
 rm -f "$out"
 trap - EXIT INT TERM
@@ -178,10 +246,25 @@ run_test 'shell syntax valid' test_shell_syntax
 run_test 'collector avoids nounset with OpenWrt functions' test_collector_avoids_nounset_with_openwrt_functions
 run_test 'runtime entrypoints executable' test_executable_modes
 run_test 'LF line endings' test_lf_endings
+run_test 'D3 bundle vendored' test_d3_vendored
 if command -v node >/dev/null 2>&1; then
 run_test 'frontend syntax valid' test_frontend_syntax
+run_test 'topology uses forceSimulation' test_topology_uses_force_simulation
+run_test 'topology uses keyed D3 joins' test_topology_keyed_joins
+run_test 'topology has structural signature' test_topology_structural_signature
+run_test 'topology no graph.innerHTML on refresh' test_topology_no_innerhtml_on_refresh
+run_test 'topology D3 loaded offline' test_topology_d3_loaded_offline
+run_test 'topology follows LuCI theme colors' test_topology_uses_theme_colors
+run_test 'topology uses fixed-size arrows' test_topology_uses_fixed_size_arrows
 else
 skip_test 'frontend syntax valid (node unavailable)'
+skip_test 'topology uses forceSimulation (node unavailable)'
+skip_test 'topology uses keyed D3 joins (node unavailable)'
+skip_test 'topology has structural signature (node unavailable)'
+skip_test 'topology no graph.innerHTML on refresh (node unavailable)'
+skip_test 'topology D3 loaded offline (node unavailable)'
+skip_test 'topology follows LuCI theme colors (node unavailable)'
+skip_test 'topology uses fixed-size arrows (node unavailable)'
 fi
 if command -v ucode >/dev/null 2>&1; then
 run_test 'ucode syntax valid' test_ucode_syntax

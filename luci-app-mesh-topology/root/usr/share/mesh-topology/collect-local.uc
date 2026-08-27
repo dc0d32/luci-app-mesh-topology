@@ -332,6 +332,112 @@ hop_count: toInt(m[5])
 return paths;
 }
 
+function parseBridgePorts(raw) {
+let bridges = {};
+let lines = split(raw, '\n');
+for (let i = 0; i < length(lines); i++) {
+let m = match(lines[i], /^(\S+)\s+(\S+)\s+(\d+)$/);
+if (!m)
+continue;
+if (!bridges[m[1]])
+bridges[m[1]] = { ports: {} };
+bridges[m[1]].ports[m[3]] = m[2];
+}
+return bridges;
+}
+
+function isUnicastMac(mac) {
+return !!match(mac || '', /^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$/i);
+}
+
+function isEthernetPort(ifname) {
+return !!match(ifname || '', /^(lan|wan|eth)[0-9]*(\.\d+)?$/);
+}
+
+function parseBrctlShowmacs(raw, bridge, ports) {
+let clients = [];
+let localMacs = [];
+let lines = split(raw, '\n');
+for (let i = 0; i < length(lines); i++) {
+let m = match(lines[i], /^\s*(\d+)\s+([0-9a-f:]{17})\s+(yes|no)\s+([0-9.]+)/i);
+if (!m || !isUnicastMac(m[2]))
+continue;
+if (m[3] == 'yes') {
+push(localMacs, lc(m[2]));
+continue;
+}
+let port = ports[m[1]];
+if (!isEthernetPort(port))
+continue;
+push(clients, {
+mac: lc(m[2]),
+bridge: bridge,
+port: port,
+ageing_timer: toFloat(m[4]),
+source: 'bridge_fdb'
+});
+}
+return {
+clients: clients,
+local_macs: localMacs
+};
+}
+
+function parseIpNeighbors(raw) {
+let byMac = {};
+let lines = split(raw, '\n');
+for (let i = 0; i < length(lines); i++) {
+let m = match(lines[i], /^(\S+)\s+dev\s+(\S+)\s+lladdr\s+([0-9a-f:]{17})\s+(\S+)/i);
+if (!m || m[4] == 'FAILED' || m[4] == 'INCOMPLETE')
+continue;
+let mac = lc(m[3]);
+if (!byMac[mac])
+byMac[mac] = { ipaddrs: [], ip6addrs: [] };
+if (index(m[1], ':') >= 0)
+push(byMac[mac].ip6addrs, m[1]);
+else
+push(byMac[mac].ipaddrs, m[1]);
+}
+return byMac;
+}
+
+function collectWiredClients() {
+let result = {
+available: false,
+clients: [],
+local_macs: []
+};
+let portCommand = 'for p in /sys/class/net/br-*/brif/*; do [ -r "$p/port_no" ] || continue; b="${p%/brif/*}"; b="${b##*/}"; i="${p##*/}"; n="$(cat "$p/port_no")"; printf "%s %s %d\\n" "$b" "$i" "$((n))"; done';
+let bridges = parseBridgePorts(runCommand(envOr('MESH_TOPOLOGY_BRIDGE_PORTS_CMD', portCommand)));
+let neighbors = parseIpNeighbors(runCommand(envOr('MESH_TOPOLOGY_IP_NEIGH_CMD', 'ip neigh show 2>/dev/null')));
+let bridgeNames = keys(bridges);
+let seenLocal = {};
+
+for (let i = 0; i < length(bridgeNames); i++) {
+let bridge = bridgeNames[i];
+let command = envOr(envKeyForInterface('MESH_TOPOLOGY_BRCTL_SHOWMACS_CMD', bridge), 'brctl showmacs ' + shellQuote(bridge) + ' 2>/dev/null');
+let parsed = parseBrctlShowmacs(runCommand(command), bridge, bridges[bridge].ports);
+if (length(parsed.clients) || length(parsed.local_macs))
+result.available = true;
+for (let j = 0; j < length(parsed.local_macs); j++) {
+let mac = parsed.local_macs[j];
+if (!seenLocal[mac]) {
+seenLocal[mac] = true;
+push(result.local_macs, mac);
+}
+}
+for (let j = 0; j < length(parsed.clients); j++) {
+let client = parsed.clients[j];
+let neighbor = neighbors[client.mac] || {};
+client.ipaddrs = neighbor.ipaddrs || [];
+client.ip6addrs = neighbor.ip6addrs || [];
+push(result.clients, client);
+}
+}
+
+return result;
+}
+
 function parseBatctlNeighbors(raw) {
 let info = {
 neighbors: [],
@@ -474,14 +580,15 @@ return result;
 function main() {
 let lldpRaw = runCommand(envOr('MESH_TOPOLOGY_LLDP_CMD', 'lldpcli -f json show neighbors 2>/dev/null'));
 let result = {
-schema_version: 1,
+schema_version: 2,
 node_id: getNodeId(),
 hostname: getHostname(),
 timestamp: time(),
 host_hints: collectHostHints(),
 lldp: parseLldp(lldpRaw),
 wifi: collectWifi(),
-batman: collectBatman()
+batman: collectBatman(),
+wired_clients: collectWiredClients()
 };
 
 if (result.batman && result.batman.local_mac)

@@ -127,14 +127,41 @@ mergeEdge(existing, edge);
 return existing;
 }
 
+function findClient(clientsByMac, mac) {
+return mac ? clientsByMac[lc(mac)] : null;
+}
+
+function appendUnique(target, values) {
+values = values || [];
+for (let i = 0; i < length(values); i++) {
+let found = false;
+for (let j = 0; j < length(target); j++) {
+if (target[j] == values[i]) {
+found = true;
+break;
+}
+}
+if (!found)
+push(target, values[i]);
+}
+}
+
+function replaceClient(existing, replacement) {
+let fields = keys(replacement);
+for (let i = 0; i < length(fields); i++)
+existing[fields[i]] = replacement[fields[i]];
+}
+
 function mergeTopology(nodeDataArray, manualLinks) {
 let nodes = [];
 let edges = [];
 let clients = [];
+let clientsByMac = {};
 let nodesById = {};
 let edgesByKey = {};
 let hostHints = {};
 let aliases = {};
+let infrastructurePorts = {};
 let topologyTimestamp = 0;
 
 for (let i = 0; i < length(nodeDataArray); i++) {
@@ -151,12 +178,29 @@ addAlias(aliases, nodeData.batman.local_mac, nodeId);
 let interfaces = nodeData.wifi && nodeData.wifi.interfaces ? nodeData.wifi.interfaces : [];
 for (let j = 0; j < length(interfaces); j++)
 addAlias(aliases, interfaces[j].addr, nodeId);
+let localMacs = nodeData.wired_clients && nodeData.wired_clients.local_macs ? nodeData.wired_clients.local_macs : [];
+for (let j = 0; j < length(localMacs); j++)
+addAlias(aliases, localMacs[j], nodeId);
 let hints = nodeData.host_hints;
 if (!hints || type(hints) != 'object')
 continue;
 let hintMacs = keys(hints);
 for (let j = 0; j < length(hintMacs); j++)
 hostHints[lc(hintMacs[j])] = hints[hintMacs[j]];
+}
+
+for (let i = 0; i < length(nodeDataArray); i++) {
+let nodeData = nodeDataArray[i];
+if (!nodeData || type(nodeData) != 'object')
+continue;
+let nodeId = nodeData.node_id || nodeData.id || nodeData.hostname;
+let wiredClients = nodeData.wired_clients && nodeData.wired_clients.clients ? nodeData.wired_clients.clients : [];
+for (let j = 0; j < length(wiredClients); j++) {
+let candidate = wiredClients[j];
+let infrastructureNode = candidate.mac ? aliases[lc(candidate.mac)] : null;
+if (infrastructureNode && infrastructureNode != nodeId)
+infrastructurePorts[nodeId + '|' + candidate.bridge + '|' + candidate.port] = true;
+}
 }
 
 for (let i = 0; i < length(nodeDataArray); i++) {
@@ -210,9 +254,9 @@ if (iface.mode == 'ap' && iface.stations) {
 for (let k = 0; k < length(iface.stations); k++) {
 let station = iface.stations[k];
 let hint = hostHints[lc(station.mac)] || {};
-push(clients, {
-id: station.mac,
-mac: station.mac,
+let candidate = {
+id: lc(station.mac),
+mac: lc(station.mac),
 ap_node_id: nodeId,
 ap_ifname: iface.ifname,
 hostname: hint.name || station.mac,
@@ -226,8 +270,19 @@ tx_bitrate: station.tx_bitrate,
 rx_bitrate: station.rx_bitrate,
 expected_throughput_mbps: station.expected_throughput_mbps,
 connected_time: station.connected_time,
+connection_type: 'wifi',
+is_wired: false,
 raw: station
-});
+};
+let existing = findClient(clientsByMac, station.mac);
+if (!existing) {
+clientsByMac[lc(station.mac)] = candidate;
+push(clients, candidate);
+}
+else if (existing.connection_type != 'wifi' ||
+	(station.signal != null && (existing.signal == null || station.signal > existing.signal))) {
+replaceClient(existing, candidate);
+}
 }
 }
 
@@ -255,6 +310,54 @@ peer: peer,
 iface: iface.ifname
 }
 });
+}
+}
+}
+
+let wiredClients = nodeData.wired_clients && nodeData.wired_clients.clients ? nodeData.wired_clients.clients : [];
+for (let j = 0; j < length(wiredClients); j++) {
+let wired = wiredClients[j];
+if (!wired.mac || infrastructurePorts[nodeId + '|' + wired.bridge + '|' + wired.port])
+continue;
+if (aliases[lc(wired.mac)])
+continue;
+let hint = hostHints[lc(wired.mac)] || {};
+let ipaddrs = [];
+let ip6addrs = [];
+appendUnique(ipaddrs, hint.ipaddrs);
+appendUnique(ipaddrs, wired.ipaddrs);
+appendUnique(ip6addrs, hint.ip6addrs);
+appendUnique(ip6addrs, wired.ip6addrs);
+let candidate = {
+id: lc(wired.mac),
+mac: lc(wired.mac),
+ap_node_id: nodeId,
+ap_ifname: wired.port,
+hostname: hint.name || wired.mac,
+ipaddrs: ipaddrs,
+ip6addrs: ip6addrs,
+connection_type: 'wired',
+is_wired: true,
+bridge: wired.bridge || null,
+port: wired.port || null,
+ageing_timer: wired.ageing_timer,
+raw: wired
+};
+let existing = findClient(clientsByMac, wired.mac);
+if (!existing) {
+clientsByMac[lc(wired.mac)] = candidate;
+push(clients, candidate);
+}
+else {
+appendUnique(existing.ipaddrs, candidate.ipaddrs);
+appendUnique(existing.ip6addrs, candidate.ip6addrs);
+if (existing.connection_type == 'wired' &&
+	(candidate.ageing_timer != null && (existing.ageing_timer == null || candidate.ageing_timer < existing.ageing_timer))) {
+let ipaddrs = existing.ipaddrs;
+let ip6addrs = existing.ip6addrs;
+replaceClient(existing, candidate);
+existing.ipaddrs = ipaddrs;
+existing.ip6addrs = ip6addrs;
 }
 }
 }
@@ -329,7 +432,7 @@ link: link
 }
 
 return {
-schema_version: 1,
+schema_version: 2,
 timestamp: topologyTimestamp || time(),
 nodes: nodes,
 edges: edges,

@@ -1,0 +1,4 @@
+192.0.2.20 dev br-trusted lladdr 22:33:44:55:66:01 REACHABLE
+2001:db8::20 dev br-trusted lladdr 22:33:44:55:66:01 STALE
+192.0.2.30 dev br-trusted lladdr aa:bb:cc:dd:ee:01 DELAY
+192.0.2.99 dev br-trusted FAILED
