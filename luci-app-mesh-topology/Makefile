@@ -5,7 +5,7 @@ LUCI_DEPENDS:=+luci-base +curl +iw +lldpd +ucode +ucode-mod-fs +ucode-mod-uci
 PKG_LICENSE:=Apache-2.0 ISC
 PKG_MAINTAINER:=dc0d32
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 
 include $(TOPDIR)/feeds/luci/luci.mk
 

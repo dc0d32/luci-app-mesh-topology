@@ -14,6 +14,7 @@ const EDGE_COLORS = {
     mesh_80211s: '#22c55e',
     batman: '#f97316'
 };
+const DISTANCE_SCALE = 1 / 3;
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
@@ -60,7 +61,9 @@ function edgeMetrics(edge) {
     const labels = [];
     if (edge.type === 'mesh_80211s' && edge.signal_map) {
         Object.keys(edge.signal_map).forEach(function(nodeId) {
-            const signal = Number(edge.signal_map[nodeId]);
+            const rawSignal = edge.signal_map[nodeId];
+            if (rawSignal == null || rawSignal === '') return;
+            const signal = Number(rawSignal);
             if (!Number.isFinite(signal)) return;
             values.push(clamp((signal + 90) / 55, 0, 1));
             labels.push(nodeId + ': ' + signal + ' dBm');
@@ -68,10 +71,12 @@ function edgeMetrics(edge) {
     } else if (edge.type === 'batman' && edge.metric_map) {
         Object.keys(edge.metric_map).forEach(function(nodeId) {
             const metric = edge.metric_map[nodeId] || {};
-            if (metric.metric_type === 'tq' && Number.isFinite(Number(metric.tq))) {
+            if (metric.metric_type === 'tq' && metric.tq != null &&
+                metric.tq !== '' && Number.isFinite(Number(metric.tq))) {
                 values.push(clamp(Number(metric.tq) / 255, 0, 1));
                 labels.push(nodeId + ': TQ ' + metric.tq + '/255');
             } else if (metric.metric_type === 'throughput_mbps' &&
+                       metric.throughput_mbps != null && metric.throughput_mbps !== '' &&
                        Number.isFinite(Number(metric.throughput_mbps))) {
                 const mbps = Number(metric.throughput_mbps);
                 values.push(clamp(mbps / (mbps + 100), 0, 1));
@@ -137,7 +142,41 @@ function structureSignature(topology, opts) {
             const b = e.src < e.dst ? e.dst : e.src;
             return e.type + ':' + a + '>' + b;
         }).sort().join(',');
-    return nodes + '|' + clients + '|' + edges;
+    return nodes + '|' + clients + '|' + edges + '|' +
+        (opts.qualitySpacing ? 'quality' : 'uniform');
+}
+
+function rssiDistance(signal, nearDistance, farDistance) {
+    if (signal == null || signal === '' || !Number.isFinite(Number(signal)))
+        return (nearDistance + farDistance) / 2;
+    const strength = clamp((Number(signal) + 90) / 60, 0, 1);
+    return farDistance - strength * (farDistance - nearDistance);
+}
+
+function pairDistance(edges, qualitySpacing) {
+    if (!qualitySpacing) return 600 * DISTANCE_SCALE;
+
+    const wirelessStrengths = [];
+    let hasWired = false;
+    edges.forEach(function(edge) {
+        if (edge.type === 'wired' || edge.type === 'manual_wired') {
+            hasWired = true;
+            return;
+        }
+        if (edge.type !== 'mesh_80211s' && edge.type !== 'batman') return;
+        const strength = edgeMetrics(edge).strength;
+        if (strength != null) wirelessStrengths.push(strength);
+    });
+
+    if (wirelessStrengths.length)
+        return (800 - average(wirelessStrengths) * 400) * DISTANCE_SCALE;
+    return (hasWired ? 400 : 600) * DISTANCE_SCALE;
+}
+
+function clientDistance(client, qualitySpacing) {
+    if (isWiredClient(client)) return 200 * DISTANCE_SCALE;
+    return (qualitySpacing ? rssiDistance(client.signal, 200, 500) : 350) *
+        DISTANCE_SCALE;
 }
 
 // ── Position Persistence ──────────────────────────────────────────────────────
@@ -179,6 +218,8 @@ function createRenderer(d3, container, topology0, opts0, onSelectCb) {
     // allObjCache survives structural updates so positions persist across
     // filter toggles and through client show/hide cycles.
     const allObjCache = {};
+    const pairLinkCache = {};
+    const clientLinkCache = {};
     let nodeObjMap = {};           // currently visible nodes/clients keyed by sim-id
     let simNodes = [], simLinks = [], edgeData = [];
     let nodeDataMap = {}, clientDataMap = {}, edgeDataMap = {};
@@ -259,29 +300,90 @@ function createRenderer(d3, container, topology0, opts0, onSelectCb) {
 
         simNodes = Object.keys(nodeObjMap).map(function(k) { return nodeObjMap[k]; });
 
-        // One layout link per unique AP pair across all edge types (prevents
-        // duplicate attraction forces when wired + mesh + batman run in parallel).
-        const apPairSeen = {};
+        // One layout link per AP pair prevents parallel wired, mesh and BATMAN
+        // overlays from applying duplicate attraction.
+        const pairGroups = {};
         simLinks = [];
         visEdges.forEach(function(edge) {
             const a  = edge.src < edge.dst ? edge.src : edge.dst;
             const b  = edge.src < edge.dst ? edge.dst : edge.src;
             const pk = a + '|' + b;
-            if (!apPairSeen[pk]) {
-                const so = nodeObjMap['node:' + edge.src];
-                const to = nodeObjMap['node:' + edge.dst];
-                if (so && to) {
-                    apPairSeen[pk] = true;
-                    simLinks.push({ source: so, target: to, layoutOnly: true });
+            if (!pairGroups[pk]) {
+                pairGroups[pk] = { a: a, b: b, edges: [] };
+            }
+            pairGroups[pk].edges.push(edge);
+        });
+        let distanceChanged = false;
+        Object.keys(pairGroups).forEach(function(pk) {
+            const group = pairGroups[pk];
+            const so = nodeObjMap['node:' + group.a];
+            const to = nodeObjMap['node:' + group.b];
+            if (!so || !to) return;
+            const desired = pairDistance(group.edges, opts.qualitySpacing);
+            let link = pairLinkCache[pk];
+            if (!link) {
+                link = {
+                    id: pk,
+                    source: so,
+                    target: to,
+                    layoutOnly: true,
+                    targetDistance: desired,
+                    qualitySpacing: opts.qualitySpacing
+                };
+                pairLinkCache[pk] = link;
+            } else {
+                link.source = so;
+                link.target = to;
+                const delta = desired - link.targetDistance;
+                if (link.qualitySpacing !== opts.qualitySpacing) {
+                    link.targetDistance = desired;
+                    link.qualitySpacing = opts.qualitySpacing;
+                    distanceChanged = true;
+                } else if (Math.abs(delta) >= 8) {
+                    link.targetDistance += delta * 0.2;
+                    distanceChanged = true;
                 }
             }
+            link.layoutStrength = group.edges.some(function(edge) {
+                return edge.type !== 'wired' && edge.type !== 'manual_wired';
+            }) ? 0.35 : 0.2;
+            simLinks.push(link);
         });
+
         // Client-AP association links
         visClients.forEach(function(client) {
             const co = nodeObjMap['client:' + client.id];
             const ao = nodeObjMap['node:' + client.ap_node_id];
-            if (co && ao) simLinks.push({ source: co, target: ao, isClient: true });
+            if (!co || !ao) return;
+            const desired = clientDistance(client, opts.qualitySpacing);
+            let link = clientLinkCache[client.id];
+            if (!link) {
+                link = {
+                    id: 'association:' + client.id,
+                    source: co,
+                    target: ao,
+                    isClient: true,
+                    targetDistance: desired,
+                    qualitySpacing: opts.qualitySpacing
+                };
+                clientLinkCache[client.id] = link;
+            } else {
+                link.source = co;
+                link.target = ao;
+                const delta = desired - link.targetDistance;
+                if (link.qualitySpacing !== opts.qualitySpacing) {
+                    link.targetDistance = desired;
+                    link.qualitySpacing = opts.qualitySpacing;
+                    distanceChanged = true;
+                } else if (Math.abs(delta) >= 8) {
+                    link.targetDistance += delta * 0.2;
+                    distanceChanged = true;
+                }
+            }
+            link.layoutStrength = isWiredClient(client) ? 0.5 : 0.35;
+            simLinks.push(link);
         });
+        return distanceChanged;
     }
 
     // ── drag factory ──
@@ -615,8 +717,8 @@ function createRenderer(d3, container, topology0, opts0, onSelectCb) {
 
             sim = d3.forceSimulation(simNodes)
                 .force('link', d3.forceLink(simLinks).id(function(d) { return d.id; })
-                    .distance(function(l) { return l.isClient ? 110 : 240; })
-                    .strength(function(l)  { return l.isClient ? 0.7  : 0.45; }))
+                    .distance(function(l) { return l.targetDistance; })
+                    .strength(function(l) { return l.layoutStrength; }))
                 .force('charge', d3.forceManyBody()
                     .strength(function(d) { return d.kind === 'ap' ? -900 : -120; }))
                 .force('collision', d3.forceCollide()
@@ -649,13 +751,22 @@ function createRenderer(d3, container, topology0, opts0, onSelectCb) {
             const structuralChange = newSig !== lastSig;
             lastSig = newSig;
 
-            buildSimData(topology);
+            const distanceChanged = buildSimData(topology);
             updateJoins();
 
             if (structuralChange) {
                 sim.nodes(simNodes);
                 sim.force('link').links(simLinks);
                 sim.alpha(0.5).restart();
+            } else if (distanceChanged) {
+                // Reinitialize cached link distances, then move only enough to
+                // follow meaningful quality changes without five-second jumps.
+                sim.force('link').distance(function(l) {
+                    return l.targetDistance;
+                }).strength(function(l) {
+                    return l.layoutStrength;
+                });
+                sim.alpha(0.04).restart();
             }
             // Non-structural updates (metrics, colors, label text) were handled
             // inside updateJoins() via the merge path — no position reset needed.
@@ -693,6 +804,7 @@ return view.extend({
             showMesh:        true,
             showBatman:      true,
             showLinkLabels:  false,
+            qualitySpacing:  true,
             selected:        null,
             selectedKind:    null,
             refreshInterval: Math.max(1, (data[0] && data[0].refresh_interval) || 5)
@@ -706,7 +818,8 @@ return view.extend({
                 showWired:      state.showWired,
                 showMesh:       state.showMesh,
                 showBatman:     state.showBatman,
-                showLinkLabels: state.showLinkLabels
+                showLinkLabels: state.showLinkLabels,
+                qualitySpacing: state.qualitySpacing
             };
         }
 
@@ -849,6 +962,7 @@ return view.extend({
                 toggleButton('Wi-Fi Mesh',   'showMesh'),
                 toggleButton('BATMAN',       'showBatman'),
                 toggleButton('Link metrics', 'showLinkLabels'),
+                toggleButton('Quality spacing', 'qualitySpacing'),
                 E('div', { 'class': 'toolbar-meta' }, [
                     (summary     = E('span', [ '' ])),
                     (lastUpdated = E('span', [ '' ]))

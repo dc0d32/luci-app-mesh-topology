@@ -148,6 +148,19 @@ test_topology_uses_fixed_size_arrows() {
     grep -q "markerWidth', 6" "$js"
 }
 
+test_topology_uses_quality_spacing() {
+    js="$PACKAGE_DIR/htdocs/luci-static/resources/view/mesh-topology/topology.js"
+    grep -q 'function pairDistance' "$js" &&
+    grep -q 'function clientDistance' "$js" &&
+    grep -q 'DISTANCE_SCALE = 1 / 3' "$js" &&
+    grep -q "qualitySpacing:  true" "$js" &&
+    grep -q 'sim.alpha(0.04).restart()' "$js" &&
+    grep -q 'rssiDistance(client.signal, 200, 500)' "$js" &&
+    grep -q "edge.type !== 'mesh_80211s' && edge.type !== 'batman'" "$js" &&
+    grep -q '800 - average(wirelessStrengths) \* 400' "$js" &&
+    grep -q "rawSignal == null || rawSignal === ''" "$js"
+}
+
 test_ucode_syntax() {
 command -v ucode >/dev/null 2>&1 || return 0
 # collect-local.uc and merge.uc use only portable modules (fs).
@@ -256,6 +269,7 @@ run_test 'topology no graph.innerHTML on refresh' test_topology_no_innerhtml_on_
 run_test 'topology D3 loaded offline' test_topology_d3_loaded_offline
 run_test 'topology follows LuCI theme colors' test_topology_uses_theme_colors
 run_test 'topology uses fixed-size arrows' test_topology_uses_fixed_size_arrows
+run_test 'topology uses quality-aware spacing' test_topology_uses_quality_spacing
 else
 skip_test 'frontend syntax valid (node unavailable)'
 skip_test 'topology uses forceSimulation (node unavailable)'
@@ -265,6 +279,7 @@ skip_test 'topology no graph.innerHTML on refresh (node unavailable)'
 skip_test 'topology D3 loaded offline (node unavailable)'
 skip_test 'topology follows LuCI theme colors (node unavailable)'
 skip_test 'topology uses fixed-size arrows (node unavailable)'
+skip_test 'topology uses quality-aware spacing (node unavailable)'
 fi
 if command -v ucode >/dev/null 2>&1; then
 run_test 'ucode syntax valid' test_ucode_syntax
